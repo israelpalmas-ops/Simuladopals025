@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PALS Simulado — Offline + Desafio HARD</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&display=swap');
+  :root{--bg:#0a0e1a;--bg2:#0f1525;--card:#141c30;--blue:#1e90ff;--green:#00e676;--red:#ff3d3d;--yellow:#ffd740;--text:#e8eaf0;--muted:#7a8499;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Source Sans 3',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;}
+  .screen{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px;}
+  .screen.active{display:flex;}
+
+  /* START */
+  #startScreen{background:radial-gradient(ellipse at 50% 0%,#1a2a4a 0%,var(--bg) 70%);text-align:center;gap:24px;}
+  .logo-pulse{font-size:72px;animation:heartbeat 1.2s infinite;}
+  @keyframes heartbeat{0%,100%{transform:scale(1)}14%{transform:scale(1.18)}28%{transform:scale(1)}42%{transform:scale(1.12)}56%{transform:scale(1)}}
+  .title-main{font-family:'Rajdhani',sans-serif;font-size:clamp(2rem,8vw,3.6rem);font-weight:700;letter-spacing:4px;color:#fff;text-shadow:0 0 30px rgba(30,144,255,.5);}
+  .title-sub{font-family:'Rajdhani',sans-serif;font-size:1rem;letter-spacing:6px;color:var(--blue);text-transform:uppercase;}
+  .badge-offline{background:rgba(0,230,118,.15);border:1px solid rgba(0,230,118,.4);color:var(--green);padding:6px 16px;border-radius:20px;font-size:.8rem;letter-spacing:2px;font-family:'Rajdhani',sans-serif;}
+  .desc-box{background:var(--card);border:1px solid #1e3050;border-radius:12px;padding:20px 28px;max-width:480px;line-height:1.7;font-size:.95rem;color:#b0b8cc;}
+  .desc-box strong{color:var(--blue);}
+  .btn-start{background:var(--blue);color:#fff;border:none;padding:16px 48px;font-family:'Rajdhani',sans-serif;font-size:1.2rem;font-weight:700;letter-spacing:3px;border-radius:8px;cursor:pointer;transition:all .2s;box-shadow:0 0 24px rgba(30,144,255,.4);}
+  .btn-start:hover{background:#3aa0ff;transform:translateY(-2px);}
+
+  /* MAP */
+  #mapScreen{background:radial-gradient(ellipse at 50% 0%,#0d1e35 0%,var(--bg) 60%);gap:20px;}
+  .map-title{font-family:'Rajdhani',sans-serif;font-size:1.8rem;letter-spacing:3px;color:var(--blue);}
+  .stations-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;max-width:620px;width:100%;}
+  .station-node.hard{border-color:#ff9800;background:rgba(255,152,0,.08);}
+  .station-node.hard:hover:not(.locked){border-color:#ffb74d;box-shadow:0 0 16px rgba(255,152,0,.4);}
+  .station-node.hard .station-num{color:#ff9800;}
+  .station-node.hard-completed{border-color:#ff9800;background:rgba(255,152,0,.15);}
+  .hard-badge{background:rgba(255,61,61,.15);border:1px solid rgba(255,61,61,.4);color:var(--red);padding:4px 12px;border-radius:12px;font-size:.7rem;letter-spacing:2px;font-family:'Rajdhani',sans-serif;margin-top:4px;}
+  .hard-row{grid-column:1/-1;display:flex;justify-content:center;margin-top:4px;}
+  .station-node{aspect-ratio:1;border-radius:12px;border:2px solid #1e3050;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;transition:all .2s;overflow:hidden;}
+  .station-node:hover:not(.locked){border-color:var(--blue);transform:scale(1.05);box-shadow:0 0 16px rgba(30,144,255,.3);}
+  .station-node.completed{border-color:var(--green);background:rgba(0,230,118,.08);}
+  .station-node.locked{opacity:.4;cursor:not-allowed;}
+  .station-node.active-station{border-color:var(--blue);animation:pulse-border 1.5s infinite;}
+  @keyframes pulse-border{0%,100%{box-shadow:0 0 0 0 rgba(30,144,255,.4)}50%{box-shadow:0 0 0 6px rgba(30,144,255,0)}}
+  .station-num{font-family:'Rajdhani',sans-serif;font-size:1.4rem;font-weight:700;}
+  .station-icon{font-size:1.4rem;}
+  .station-label{font-size:.55rem;color:var(--muted);text-align:center;padding:0 4px;}
+
+  /* GAME */
+  #gameScreen{padding:0;justify-content:flex-start;}
+  .game-header{width:100%;background:var(--bg2);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1e3050;flex-shrink:0;}
+  .header-left{display:flex;flex-direction:column;gap:2px;}
+  .station-tag{font-family:'Rajdhani',sans-serif;font-size:.75rem;letter-spacing:3px;color:var(--blue);}
+  .station-name{font-family:'Rajdhani',sans-serif;font-size:1.3rem;font-weight:700;color:#fff;}
+  .lives-display{display:flex;gap:6px;font-size:1.6rem;}
+  .life{transition:all .3s;}
+  .life.lost{filter:grayscale(1);opacity:.3;transform:scale(.8);}
+  .progress-bar-wrap{width:100%;background:#0a0e1a;height:4px;}
+  .progress-bar-fill{height:4px;background:linear-gradient(90deg,var(--blue),var(--green));transition:width .4s;}
+  .question-counter{display:flex;align-items:center;justify-content:space-between;padding:8px 20px;font-size:.8rem;color:var(--muted);flex-shrink:0;}
+  .game-body{flex:1;overflow-y:auto;padding:16px 20px 24px;display:flex;flex-direction:column;gap:16px;width:100%;max-width:700px;margin:0 auto;}
+
+  /* PATIENT CARD */
+  .patient-card{background:var(--card);border:1px solid #1e3050;border-left:4px solid var(--blue);border-radius:10px;padding:16px;display:flex;gap:14px;align-items:flex-start;position:relative;}
+  .patient-avatar{font-size:2rem;flex-shrink:0;}
+  .patient-info h3{font-family:'Rajdhani',sans-serif;font-size:1rem;color:var(--blue);margin-bottom:4px;}
+  .patient-info p{font-size:.9rem;line-height:1.5;color:#c0c8d8;}
+
+  /* TIMER */
+  .timer-ring{position:absolute;top:12px;right:12px;width:48px;height:48px;}
+  .timer-svg{transform:rotate(-90deg);}
+  .timer-track{fill:none;stroke:#1e3050;stroke-width:4;}
+  .timer-arc{fill:none;stroke:var(--green);stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .9s linear,stroke .3s;}
+  .timer-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Rajdhani',sans-serif;font-size:1rem;font-weight:700;color:#fff;}
+
+  .question-text{font-size:1.05rem;line-height:1.6;color:var(--text);font-weight:600;}
+  .options-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  @media(max-width:480px){.options-grid{grid-template-columns:1fr;}}
+  .opt-btn{background:var(--card);border:2px solid #1e3050;border-radius:10px;padding:14px 16px;color:var(--text);font-family:'Source Sans 3',sans-serif;font-size:.9rem;line-height:1.4;text-align:left;cursor:pointer;transition:all .15s;display:flex;gap:10px;align-items:flex-start;}
+  .opt-btn:hover:not(:disabled){border-color:var(--blue);background:rgba(30,144,255,.08);}
+  .opt-btn .opt-letter{font-family:'Rajdhani',sans-serif;font-weight:700;color:var(--blue);flex-shrink:0;font-size:1rem;}
+  .opt-btn.correct{border-color:var(--green)!important;background:rgba(0,230,118,.12)!important;}
+  .opt-btn.wrong{border-color:var(--red)!important;background:rgba(255,61,61,.12)!important;}
+  .opt-btn:disabled{cursor:default;}
+
+  .feedback-bar{padding:12px 16px;border-radius:8px;font-size:.9rem;line-height:1.5;display:none;}
+  .feedback-bar.show{display:block;}
+  .feedback-bar.ok{background:rgba(0,230,118,.1);border:1px solid rgba(0,230,118,.3);color:#7fffc4;}
+  .feedback-bar.bad{background:rgba(255,61,61,.1);border:1px solid rgba(255,61,61,.3);color:#ff9999;}
+
+  .btn-next{align-self:flex-end;background:var(--blue);color:#fff;border:none;padding:12px 32px;font-family:'Rajdhani',sans-serif;font-size:1rem;font-weight:700;letter-spacing:2px;border-radius:8px;cursor:pointer;display:none;transition:all .2s;}
+  .btn-next:hover{background:#3aa0ff;}
+  .btn-next.show{display:block;}
+
+  /* DEATH */
+  #deathScreen{background:radial-gradient(ellipse at 50% 50%,#2a0a0a 0%,var(--bg) 70%);gap:24px;text-align:center;}
+  .death-icon{font-size:72px;animation:death-in .5s ease-out;}
+  @keyframes death-in{from{opacity:0;transform:scale(1.4)}to{opacity:1;transform:scale(1)}}
+  .death-title{font-family:'Rajdhani',sans-serif;font-size:2.4rem;font-weight:700;color:var(--red);letter-spacing:3px;}
+  .death-sub{color:#b0b8cc;max-width:380px;line-height:1.7;}
+  .btn-retry{background:var(--red);color:#fff;border:none;padding:14px 36px;font-family:'Rajdhani',sans-serif;font-size:1.1rem;font-weight:700;letter-spacing:3px;border-radius:8px;cursor:pointer;transition:all .2s;}
+  .btn-retry:hover{background:#ff6060;}
+
+  /* STATION WIN */
+  #stationWinScreen{background:radial-gradient(ellipse at 50% 30%,#0a1e2a 0%,var(--bg) 70%);gap:24px;text-align:center;}
+  .sw-title{font-family:'Rajdhani',sans-serif;font-size:2rem;font-weight:700;color:var(--green);letter-spacing:3px;}
+  .sw-score{font-family:'Rajdhani',sans-serif;font-size:1.4rem;color:var(--blue);}
+  .btn-continue{background:var(--green);color:#0a0e1a;border:none;padding:14px 36px;font-family:'Rajdhani',sans-serif;font-size:1.1rem;font-weight:700;letter-spacing:3px;border-radius:8px;cursor:pointer;transition:all .2s;}
+  .btn-continue:hover{background:#50ffaa;}
+
+  /* WIN */
+  #winScreen{background:radial-gradient(ellipse at 50% 30%,#0a2a15 0%,var(--bg) 70%);gap:24px;text-align:center;}
+  .win-icon{font-size:72px;animation:bounce 1s infinite alternate;}
+  @keyframes bounce{from{transform:translateY(0)}to{transform:translateY(-10px)}}
+  .win-title{font-family:'Rajdhani',sans-serif;font-size:2.4rem;font-weight:700;color:var(--green);letter-spacing:3px;}
+  .score-display{background:var(--card);border:1px solid #1e3050;border-radius:12px;padding:20px 40px;font-family:'Rajdhani',sans-serif;font-size:2rem;color:var(--blue);}
+  .score-display span{color:#fff;}
+
+  /* link btn */
+  .link-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:.9rem;margin-top:-12px;}
+  .link-btn:hover{color:var(--text);}
+</style>
+</head>
+<body>
+
+<!-- START -->
+<div class="screen active" id="startScreen">
+  <div class="logo-pulse">❤️</div>
+  <div>
+    <div class="title-main">PALS SIMULADO</div>
+    <div class="title-sub">Suporte Avançado de Vida Pediátrico</div>
+  </div>
+  <div class="badge-offline">✅ MODO OFFLINE — 180 PERGUNTAS PRONTAS</div>
+  <div class="desc-box">
+    🏥 <strong>10 Estações PALS</strong> · 15 perguntas cada<br>
+    💀 <strong>Estação 11 — DESAFIO HARD</strong> · 30 perguntas<br>
+    ⏱️ <strong>50 segundos</strong> por pergunta<br>
+    ❤️ <strong>2 erros</strong> — 3º erro: o paciente morre<br><br>
+    Baseado em <strong>PALS + PHTLS</strong>. Estação 11: triagem de múltiplas vítimas, trauma pré-hospitalar e questões de concurso!
+  </div>
+  <button class="btn-start" onclick="goToMap()">INICIAR TREINAMENTO</button>
+</div>
+
+<!-- MAP -->
+<div class="screen" id="mapScreen">
+  <div class="map-title">SELECIONE A ESTAÇÃO</div>
+  <div class="stations-grid" id="stationsGrid"></div>
+  <div style="color:var(--muted);font-size:.8rem;margin-top:8px">Complete as estações em ordem</div>
+</div>
+
+<!-- GAME -->
+<div class="screen" id="gameScreen">
+  <div class="game-header">
+    <div class="header-left">
+      <div class="station-tag" id="stationTag">ESTAÇÃO 1 / 10</div>
+      <div class="station-name" id="stationTitle">—</div>
+    </div>
+    <div class="lives-display">
+      <span class="life" id="life0">❤️</span>
+      <span class="life" id="life1">❤️</span>
+    </div>
+  </div>
+  <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBar" style="width:0%"></div></div>
+  <div class="question-counter">
+    <span id="qCounter">Pergunta 1 / 15</span>
+    <span id="scoreCounter" style="color:var(--green)">✓ 0</span>
+  </div>
+  <div class="game-body" id="gameBody"></div>
+</div>
+
+<!-- DEATH -->
+<div class="screen" id="deathScreen">
+  <div class="death-icon">💔</div>
+  <div class="death-title">PACIENTE PERDIDO</div>
+  <div class="death-sub" id="deathMsg">Você cometeu 3 erros. O paciente não resistiu.</div>
+  <button class="btn-retry" onclick="retryStation()">TENTAR NOVAMENTE</button>
+  <button class="link-btn" onclick="goToMap()">← Voltar ao mapa</button>
+</div>
+
+<!-- STATION WIN -->
+<div class="screen" id="stationWinScreen">
+  <div style="font-size:64px">🏅</div>
+  <div class="sw-title">ESTAÇÃO COMPLETA!</div>
+  <div class="death-sub" id="swMsg">Paciente estabilizado com sucesso!</div>
+  <div class="sw-score" id="swScore"></div>
+  <button class="btn-continue" onclick="completeStation()">PRÓXIMA ESTAÇÃO →</button>
+  <button class="link-btn" onclick="goToMap()">← Voltar ao mapa</button>
+</div>
+
+<!-- WIN -->
+<div class="screen" id="winScreen">
+  <div class="win-icon">🏆</div>
+  <div class="win-title">TREINAMENTO CONCLUÍDO!</div>
+  <div style="color:#b0b8cc" id="winMsg">Você completou todas as estações PALS!</div>
+  <div class="score-display">Acertos totais: <span id="finalScore">0</span> / 180</div>
+  <button class="btn-start" style="margin-top:8px" onclick="resetGame()">JOGAR NOVAMENTE</button>
+</div>
+
+<script>
+// ═══ EMBEDDED GAME DATA ═══
+const GAME_DATA = [
+{name:"Parada Cardíaca",icon:"🫀",patientCase:"Criança de 7 anos, 22 kg, encontrada inconsciente. Sem pulso central palpável, apneica. Pele cianótica e fria. Monitor mostra FV.",questions:[
+{q:"Qual é a primeira ação ao encontrar uma criança inconsciente sem pulso?",options:["A. Dar 2 ventilações de resgate","B. Iniciar compressões torácicas imediatamente","C. Chamar ajuda e iniciar RCP","D. Aplicar DEA sem verificar pulso"],correct:2,explanation:"Chamar ajuda e iniciar RCP (C-A-B) é a sequência correta no PALS."},
+{q:"Qual a frequência correta de compressões torácicas na RCP pediátrica?",options:["A. 60-80/min","B. 80-100/min","C. 100-120/min","D. 120-140/min"],correct:2,explanation:"PALS recomenda 100-120 compressões por minuto para RCP de alta qualidade."},
+{q:"Qual a profundidade adequada de compressão para criança de 7 anos?",options:["A. 1-2 cm","B. 2-3 cm","C. Pelo menos 5 cm (1/3 do diâmetro AP)","D. 6-7 cm"],correct:2,explanation:"Comprimir pelo menos 1/3 do diâmetro AP (aprox. 5 cm) garante perfusão coronariana."},
+{q:"A FV pediátrica deve ser tratada primariamente com:",options:["A. Adrenalina 0,01 mg/kg IV","B. Desfibrilação imediata 2 J/kg","C. Amiodarona 5 mg/kg","D. Atropina 0,02 mg/kg"],correct:1,explanation:"FV é ritmo chocável; desfibrilação imediata com 2 J/kg é a conduta PALS."},
+{q:"Após o 1º choque sem retorno à circulação, qual o próximo passo?",options:["A. Choque imediato com 4 J/kg","B. 2 min de RCP, depois verificar ritmo","C. Adrenalina e novo choque imediato","D. Amiodarona antes de novo choque"],correct:1,explanation:"Após cada choque: 2 min de RCP de alta qualidade antes de verificar ritmo."},
+{q:"Dose de adrenalina na PCR pediátrica IV/IO:",options:["A. 0,001 mg/kg","B. 0,01 mg/kg (0,1 mL/kg sol. 1:10.000)","C. 0,1 mg/kg","D. 1 mg fixo independente do peso"],correct:1,explanation:"Adrenalina 0,01 mg/kg IV/IO a cada 3-5 min durante a PCR."},
+{q:"Quando administrar amiodarona na PCR por FV refratária?",options:["A. Antes do 1º choque","B. Após o 1º choque sem sucesso","C. Após 3º choque sem retorno à circulação","D. Somente se disponível antes da adrenalina"],correct:2,explanation:"Amiodarona 5 mg/kg IV/IO após o 3º choque sem ROSC, em FV/TV refratária."},
+{q:"Relação compressão:ventilação com via aérea avançada em RCP pediátrica?",options:["A. 15:2","B. 30:2","C. Compressões contínuas + 1 vent. a cada 2-3 s","D. 5:1"],correct:2,explanation:"Com via aérea avançada: compressões contínuas sem pausas + 1 ventilação a cada 2-3 s."},
+{q:"Ritmo não chocável na PCR pediátrica inclui:",options:["A. FV e TV sem pulso","B. AESP e assistolia","C. TV polimórfica e FV","D. Bloqueio AV total e AESP"],correct:1,explanation:"AESP e assistolia são ritmos não chocáveis; tratados com adrenalina."},
+{q:"Qual sinal indica retorno à circulação espontânea (ROSC)?",options:["A. Ondas P visíveis no ECG","B. Pulso palpável e aumento súbito do CO2 expirado","C. Movimentos espontâneos sem pulso","D. Melhora do ECG sem pulso"],correct:1,explanation:"ROSC: pulso palpável + elevação abrupta do ETCO2 são os sinais mais confiáveis."},
+{q:"Acesso IO está indicado quando:",options:["A. Sempre como primeira escolha na PCR","B. Após 2 tentativas de acesso IV sem sucesso ou em PCR","C. Somente em lactentes","D. Apenas para fluidos, não para drogas"],correct:1,explanation:"Acesso IO é indicado quando IV não é rapidamente obtido; permite todas as drogas de ressuscitação."},
+{q:"Dose de desfibrilação para 2º e 3º choques na FV pediátrica:",options:["A. 2 J/kg para todos","B. 4 J/kg","C. 2 J/kg no 2º, 4 J/kg no 3º","D. 6 J/kg"],correct:1,explanation:"2º choque: 4 J/kg; choques subsequentes: 4-10 J/kg (máx. dose adulto)."},
+{q:"Lidocaína pode ser usada no lugar da amiodarona na PCR pediátrica?",options:["A. Não, está contraindicada em crianças","B. Sim, como alternativa à amiodarona na FV/TV refratária","C. Somente em neonatos","D. Apenas para TV com pulso"],correct:1,explanation:"Lidocaína 1 mg/kg IV/IO é alternativa aceitável à amiodarona na FV/TV sem pulso refratária."},
+{q:"Qual ETCO2 durante RCP sugere compressões eficazes?",options:["A. < 10 mmHg","B. 10-20 mmHg","C. ≥ 15 mmHg (idealmente > 20 mmHg)","D. > 40 mmHg"],correct:2,explanation:"ETCO2 ≥ 15 mmHg indica RCP de qualidade com débito cardíaco adequado."},
+{q:"Após ROSC, qual é o alvo de SpO2 na criança pós-PCR?",options:["A. 85-90%","B. 94-99%","C. 100% sempre","D. Qualquer valor acima de 90%"],correct:1,explanation:"Pós-ROSC: SpO2 94-99% para evitar hiperóxia e hipóxia."}
+]},
+{name:"Choque Séptico",icon:"🦠",patientCase:"Lactente de 8 meses, 8 kg, febre 39,8°C há 2 dias. FC 198 bpm, FR 62 irpm, TEC 4s, extremidades frias e moteadas. PA 60/30 mmHg.",questions:[
+{q:"Volume inicial de cristaloide para ressuscitação no choque séptico pediátrico?",options:["A. 5 mL/kg em 30 min","B. 10-20 mL/kg em 5-10 min, reavaliando","C. 40 mL/kg em bolus único","D. 60 mL/kg nas primeiras 2h"],correct:1,explanation:"PALS: 10-20 mL/kg de SF ou RL em 5-10 min; reavaliar após cada bolus."},
+{q:"Qual critério NÃO é indicativo de choque séptico em lactentes?",options:["A. FC > 180 bpm","B. TEC > 2 s","C. Febre isolada sem alteração hemodinâmica","D. PA sistólica < 70 mmHg"],correct:2,explanation:"Febre isolada sem comprometimento hemodinâmico não configura choque séptico."},
+{q:"1ª linha de vasopressor no choque séptico pediátrico frio (vasoconstrição):",options:["A. Noradrenalina","B. Dopamina","C. Adrenalina","D. Dobutamina"],correct:2,explanation:"Choque séptico frio (baixo DC): adrenalina é o vasopressor de 1ª escolha no PALS."},
+{q:"No choque séptico quente (vasodilatado), o vasopressor preferido é:",options:["A. Adrenalina","B. Dobutamina","C. Noradrenalina","D. Milrinona"],correct:2,explanation:"Choque quente: noradrenalina para restaurar tônus vascular."},
+{q:"Tempo máximo para administração do 1º antibiótico no choque séptico:",options:["A. 30 min após reconhecimento","B. 1 hora após reconhecimento","C. 3 horas após reconhecimento","D. Após resultado de hemoculturas"],correct:1,explanation:"Antibiótico em até 1 hora do reconhecimento melhora significativamente o prognóstico."},
+{q:"Glicemia no choque séptico pediátrico deve ser mantida:",options:["A. > 200 mg/dL","B. 80-180 mg/dL","C. 60-80 mg/dL","D. < 60 mg/dL é aceitável em lactentes"],correct:1,explanation:"Manter glicemia 80-180 mg/dL; hipo e hiperglicemia grave aumentam mortalidade."},
+{q:"Lactato sérico no choque séptico é útil para:",options:["A. Diagnosticar o agente etiológico","B. Avaliar gravidade e resposta ao tratamento","C. Determinar necessidade de antibiótico","D. Guiar a dose de vasopressor"],correct:1,explanation:"Lactato reflete hipoperfusão; queda ≥10% após ressuscitação indica resposta."},
+{q:"Dose de dopamina como vasopressor no choque séptico pediátrico:",options:["A. 0,5-2 mcg/kg/min","B. 2-5 mcg/kg/min","C. 5-20 mcg/kg/min","D. 20-40 mcg/kg/min"],correct:2,explanation:"Dopamina ≥5 mcg/kg/min tem efeito vasopressor (alfa-adrenérgico)."},
+{q:"Qual achado sugere choque séptico descompensado em criança?",options:["A. Taquicardia com PA normal","B. PA hipotensa + rebaixamento + oligúria","C. Febre alta com leucocitose","D. TEC de 3 s isolado"],correct:1,explanation:"Hipotensão + oligúria + rebaixamento = descompensação e hipoperfusão orgânica."},
+{q:"Corticosteroides no choque séptico pediátrico estão indicados quando:",options:["A. Sempre na 1ª hora","B. Choque refratário a catecolaminas ou suspeita de insuf. adrenal","C. FC > 200 bpm","D. Lactato > 2 mmol/L"],correct:1,explanation:"Hidrocortisona em choque refratário a vasopressores ou suspeita de insuficiência adrenal."},
+{q:"Alvo de PAM no choque séptico pediátrico:",options:["A. > 40 mmHg","B. Percentil 5 para idade ou acima","C. Sempre > 70 mmHg","D. > 90 mmHg"],correct:1,explanation:"PAM acima do percentil 5 para a idade (ou > 55 mmHg em lactentes) é alvo razoável."},
+{q:"Acesso vascular preferível quando não há acesso periférico no choque séptico?",options:["A. Cateter venoso central femoral","B. Acesso intraósseo","C. Flebotomia","D. Subclávia em < 1 ano"],correct:1,explanation:"IO é rápido, seguro e permite infusão de todas as drogas e fluidos necessários."},
+{q:"Volume total máximo de cristaloide na ressuscitação inicial do choque séptico:",options:["A. 20 mL/kg","B. 40-60 mL/kg com reavaliação contínua","C. 100 mL/kg","D. Sem limite, guiado apenas por PA"],correct:1,explanation:"Até 40-60 mL/kg na 1ª hora, com reavaliação para evitar sobrecarga hídrica."},
+{q:"Qual achado indica sobrecarga hídrica durante ressuscitação séptica?",options:["A. Melhora do TEC","B. Hepatomegalia, estertores e piora da SpO2","C. Queda da FC","D. Normalização da PA"],correct:1,explanation:"Hepatomegalia + crepitações + queda de SpO2: rever fluidos e iniciar vasopressor."},
+{q:"Hemoculturas no choque séptico devem ser colhidas:",options:["A. Antes do ATB se não atrasar mais de 45 min","B. Após estabilização hemodinâmica","C. Apenas se febre > 39°C","D. Não são necessárias em lactentes"],correct:0,explanation:"Coletar antes do ATB, sem atrasar administração por mais de 45 min."}
+]},
+{name:"Taquicardia SVT",icon:"⚡",patientCase:"Criança de 4 anos, 16 kg, irritada há 3h. FC 240 bpm, FR 40 irpm, PA 85/55 mmHg. ECG: taquicardia QRS estreito sem onda P visível. Perfusão preservada.",questions:[
+{q:"SVT em criança estável: qual é a primeira conduta?",options:["A. Cardioversão sincronizada imediata","B. Manobra vagal (bolsa de gelo no rosto)","C. Adenosina 0,1 mg/kg IV","D. Amiodarona IV"],correct:1,explanation:"SVT estável: manobra vagal primeiro (imersão facial em gelo em lactentes, Valsalva em maiores)."},
+{q:"Dose inicial de adenosina para SVT pediátrica:",options:["A. 0,01 mg/kg","B. 0,05 mg/kg","C. 0,1 mg/kg (máx. 6 mg)","D. 0,2 mg/kg"],correct:2,explanation:"Adenosina 0,1 mg/kg (máx. 6 mg) em bolus rápido IV, seguida de flush de SF."},
+{q:"Se a 1ª dose de adenosina falhar, qual a próxima dose?",options:["A. Repetir 0,1 mg/kg","B. 0,2 mg/kg (máx. 12 mg)","C. 0,3 mg/kg","D. Trocar para verapamil"],correct:1,explanation:"2ª dose: 0,2 mg/kg (máx. 12 mg) em bolus rápido com flush de SF."},
+{q:"SVT instável (hipotensão, rebaixamento): conduta imediata?",options:["A. Adenosina 0,1 mg/kg","B. Cardioversão sincronizada 0,5-1 J/kg","C. Amiodarona 5 mg/kg","D. Manobra de Valsalva"],correct:1,explanation:"SVT instável: cardioversão sincronizada imediata com 0,5-1 J/kg."},
+{q:"Como diferenciar SVT de taquicardia sinusal em criança?",options:["A. SVT sempre > 300 bpm","B. SVT: FC fixa, início abrupto, QRS estreito, sem onda P ou P retrógrada","C. Taquicardia sinusal: QRS alargado","D. SVT: variação com respiração"],correct:1,explanation:"SVT tem início/fim abrupto, FC fixa (>220 em lactentes), QRS estreito, sem ondas P."},
+{q:"FC que sugere SVT (e não taquicardia sinusal) em lactentes:",options:["A. > 150 bpm","B. > 180 bpm","C. > 220 bpm","D. > 280 bpm"],correct:2,explanation:"FC > 220 bpm em lactentes é muito sugestiva de SVT."},
+{q:"A adenosina deve ser administrada como?",options:["A. Lento IV em 2 minutos","B. Bolus IV rápido + flush imediato de SF","C. Via IO somente","D. Infusão contínua"],correct:1,explanation:"Bolus rápido na veia proximal ao coração + flush de 5-10 mL de SF imediatamente."},
+{q:"Qual antiarrítmico é CONTRAINDICADO para SVT em lactentes < 1 ano?",options:["A. Adenosina","B. Amiodarona","C. Verapamil","D. Procainamida"],correct:2,explanation:"Verapamil contraindicado em < 1 ano: risco de hipotensão grave e PCR."},
+{q:"Após reversão da SVT, qual ECG deve ser solicitado?",options:["A. ECG 12D em ritmo sinusal para buscar WPW","B. Holter 24h imediato","C. ECG somente se houver recorrência","D. Ecocardiograma urgente"],correct:0,explanation:"ECG 12D pós-reversão: identificar WPW (delta wave) que muda o manejo."},
+{q:"Manobra de imersão facial em gelo é mais eficaz em:",options:["A. Adolescentes","B. Lactentes","C. Crianças > 5 anos","D. Qualquer idade igualmente"],correct:1,explanation:"Reflexo de mergulho é mais pronunciado em lactentes."},
+{q:"TV monomórfica com pulso em criança estável: 1ª opção medicamentosa?",options:["A. Adenosina 0,1 mg/kg","B. Amiodarona 5 mg/kg IV em 20-60 min","C. Lidocaína 3 mg/kg","D. Cardioversão imediata"],correct:1,explanation:"TV monomórfica estável: amiodarona 5 mg/kg IV em 20-60 min."},
+{q:"Dose de energia na cardioversão sincronizada para SVT pediátrica:",options:["A. 0,1-0,2 J/kg","B. 0,5-1 J/kg (até 2 J/kg se ineficaz)","C. 2-4 J/kg","D. 5 J/kg"],correct:1,explanation:"Cardioversão sincronizada: 0,5-1 J/kg; se ineficaz aumentar para 2 J/kg."},
+{q:"Sinal clínico que indica instabilidade hemodinâmica na SVT:",options:["A. FC > 200 bpm isoladamente","B. Hipotensão, letargia, má perfusão, sinais de IC","C. Ausência de onda P","D. QRS estreito no monitor"],correct:1,explanation:"Instabilidade: hipotensão + rebaixamento + baixo débito exigem cardioversão imediata."},
+{q:"Principal precaução com procainamida IV na SVT refratária:",options:["A. Causa hipercalemia","B. Prolongamento do QT e hipotensão; administrar lentamente","C. Contraindicada em < 12 anos","D. Apenas oral"],correct:1,explanation:"Procainamida IV: infundir lentamente (30-60 min); monitorar QT e PA."},
+{q:"Após 2 doses de adenosina sem sucesso em SVT estável:",options:["A. 3ª dose 0,3 mg/kg","B. Consultar cardiologista e considerar amiodarona ou cardioversão eletiva","C. Atropina 0,02 mg/kg","D. Digoxina IV"],correct:1,explanation:"Após 2 doses sem sucesso: amiodarona, procainamida ou cardioversão com especialista."}
+]},
+{name:"Bradiarritmia",icon:"📉",patientCase:"Criança de 10 anos, 32 kg, pós-cirurgia cardíaca. FC 38 bpm, PA 72/40 mmHg, sonolenta, TEC 4s. ECG: bloqueio AV total com ritmo de escape ventricular.",questions:[
+{q:"Bradicardia sintomática em criança: primeira abordagem?",options:["A. Atropina imediata","B. Oxigenação e suporte ventilatório — hipóxia é a causa mais comum","C. Marca-passo transcutâneo","D. Adrenalina IV"],correct:1,explanation:"Hipóxia é a causa mais frequente de bradicardia em crianças; oxigenação é a prioridade."},
+{q:"Dose de atropina para bradicardia sintomática pediátrica:",options:["A. 0,01 mg/kg","B. 0,02 mg/kg (mínimo 0,1 mg; máximo 0,5 mg)","C. 0,1 mg/kg","D. 1 mg fixo"],correct:1,explanation:"Atropina 0,02 mg/kg IV/IO; mínimo 0,1 mg para evitar bradicardia paradoxal."},
+{q:"Por que a atropina tem dose mínima de 0,1 mg?",options:["A. Para garantir efeito anticolinérgico","B. Doses muito baixas causam bradicardia paradoxal por efeito central","C. Para evitar taquicardia excessiva","D. Meia-vida muito curta em doses baixas"],correct:1,explanation:"Doses < 0,1 mg estimulam receptores muscarínicos centrais causando bradicardia paradoxal."},
+{q:"Bradicardia com PCR iminente sem resposta à atropina: próxima droga?",options:["A. Adenosina","B. Adrenalina 0,01 mg/kg IV/IO","C. Amiodarona","D. Verapamil"],correct:1,explanation:"Adrenalina 0,01 mg/kg IV/IO quando atropina falha ou em bradicardia grave."},
+{q:"Indicação de marca-passo transcutâneo na bradicardia pediátrica:",options:["A. FC < 60 bpm em qualquer criança","B. Bradicardia sintomática refratária a drogas ou BAV total instável","C. Sempre antes de drogas","D. Somente em neonatos"],correct:1,explanation:"MPC transcutâneo: bradicardia instável refratária à atropina e adrenalina, ou BAV total."},
+{q:"FC abaixo de qual valor em lactentes indica bradicardia significativa?",options:["A. < 100 bpm","B. < 80 bpm","C. < 60 bpm com comprometimento hemodinâmico","D. < 40 bpm"],correct:2,explanation:"Em lactentes, FC < 60 bpm com sinais de baixo débito requer intervenção imediata."},
+{q:"Causa de bradicardia revertida com gluconato de cálcio:",options:["A. Hipóxia","B. Hipercalemia ou overdose de bloqueador de cálcio","C. Bloqueio AV congênito","D. Hipotermia"],correct:1,explanation:"Hipercalemia grave e intoxicação por BCC causam bradicardia tratada com gluconato de cálcio."},
+{q:"Bradicardia por intoxicação com betabloqueador: antídoto específico?",options:["A. Atropina em dose alta","B. Glucagon IV","C. Fisostigmina","D. Naloxona"],correct:1,explanation:"Glucagon IV reverte os efeitos hemodinâmicos da intoxicação por betabloqueadores."},
+{q:"No BAV 3° grau, a atropina é eficaz?",options:["A. Sim, sempre eficaz","B. Pode ser ineficaz; marca-passo é o tratamento definitivo","C. Eficaz somente em neonatos","D. Contraindicada"],correct:1,explanation:"No BAV 3°grau a atropina pode ser ineficaz; marca-passo transcutâneo é definitivo."},
+{q:"Dopamina em infusão para bradicardia — dose cronotrópica:",options:["A. 1-2 mcg/kg/min","B. 2-10 mcg/kg/min","C. 10-20 mcg/kg/min","D. 20-30 mcg/kg/min"],correct:1,explanation:"Dopamina 2-10 mcg/kg/min tem efeito cronotrópico e inotrópico positivo."},
+{q:"Condição sempre excluída antes de tratar bradicardia com drogas:",options:["A. Anemia","B. Pneumonia","C. Hipóxia e hipotermia","D. Hipoglicemia isolada"],correct:2,explanation:"Hipóxia e hipotermia são causas tratáveis e frequentes de bradicardia pediátrica."},
+{q:"Criança bradicárdica com pulso e baixo débito: sequência PALS:",options:["A. Cardioversão imediata","B. ABC/O2 → atropina → adrenalina → marca-passo se refratário","C. Adenosina → cardioversão","D. Amiodarona → marca-passo"],correct:1,explanation:"PALS: ABC → atropina → adrenalina → MPC transcutâneo se refratário."},
+{q:"Fármaco para bradicardia por BAV em miocardite como ponte para marca-passo:",options:["A. Amiodarona","B. Isoproterenol IV","C. Verapamil","D. Digoxina"],correct:1,explanation:"Isoproterenol IV pode ser usado como suporte cronotrópico temporário aguardando MPC."},
+{q:"Dose máxima de atropina por dose em crianças:",options:["A. 0,5 mg","B. 1 mg","C. 2 mg","D. 3 mg"],correct:1,explanation:"Dose máxima de atropina por dose em crianças é 1 mg."},
+{q:"Após estabilização com MPC transcutâneo, próximo passo:",options:["A. Manter MPC transcutâneo definitivamente","B. MPC transvenoso e avaliação cardiológica","C. Suspender e observar 1h","D. Iniciar digoxina oral"],correct:1,explanation:"MPC transcutâneo é temporário; transvenoso e avaliação cardiológica são necessários."}
+]},
+{name:"Insuficiência Resp.",icon:"🫁",patientCase:"Lactente de 6 meses, 7 kg, bronquiolite viral há 4 dias. FR 72 irpm, SpO2 82% em ar ambiente, retrações subcostais e intercostais importantes, gemência expiratória.",questions:[
+{q:"SpO2 abaixo de qual valor indica hipoxemia grave em lactentes?",options:["A. < 95%","B. < 92%","C. < 90%","D. < 85%"],correct:2,explanation:"SpO2 < 90% indica hipoxemia que requer O2 suplementar imediato."},
+{q:"Sinal de fadiga muscular respiratória iminente:",options:["A. Taquipneia isolada","B. Gemência expiratória e movimentos paradoxais tóraco-abdominais","C. Tosse produtiva","D. Rinorreia"],correct:1,explanation:"Gemência e padrão paradoxo indicam fadiga e risco de apneia iminente."},
+{q:"Frequência adequada de VBM em lactente:",options:["A. 8-10 irpm","B. 12-16 irpm","C. 20-30 irpm","D. 40-60 irpm"],correct:2,explanation:"Lactentes: 20-30 ventilações/min com volume suficiente para elevar o tórax."},
+{q:"Tamanho correto de máscara para VBM em lactentes:",options:["A. Cobre nariz, boca e queixo sem ultrapassar os olhos","B. A maior disponível","C. Apenas nasal","D. Tamanho não importa"],correct:0,explanation:"Máscara correta cobre nariz e boca sem comprimir os olhos."},
+{q:"Indicação de intubação orotraqueal na insuficiência respiratória pediátrica:",options:["A. SpO2 < 95% em ar ambiente","B. Apneia, falha da VBM, exaustão progressiva, PCR iminente","C. FR > 40 irpm","D. Qualquer gemência"],correct:1,explanation:"IOT: apneia, VBM ineficaz, exaustão com PCR iminente."},
+{q:"Concentração de O2 na VBM para suporte inicial:",options:["A. 21% (ar ambiente)","B. 40% via cânula","C. 100% com reservatório inflado","D. 60% por máscara simples"],correct:2,explanation:"VBM de emergência: O2 a 100% para oferta máxima durante ressuscitação."},
+{q:"CPAP nasal em lactentes com bronquiolite grave serve para:",options:["A. Substituir antibioticoterapia","B. Reduzir trabalho respiratório e melhorar oxigenação sem intubação","C. Tratar o vírus","D. Apenas em UTI neonatal"],correct:1,explanation:"CPAP/VNI reduz trabalho respiratório e melhora oxigenação em bronquiolite moderada-grave."},
+{q:"Como confirmar posicionamento correto do TOT?",options:["A. Radiografia isolada","B. Capnografia + expansão bilateral + ausculta + RX","C. Apenas ausculta","D. Pulsioximetria"],correct:1,explanation:"Confirmação: capnografia (padrão-ouro) + expansão bilateral + ausculta + RX."},
+{q:"Calibre de TOT sem cuff para criança de 2 anos:",options:["A. 2,5 mm","B. 3,5 mm","C. 4,5 mm","D. 5,5 mm"],correct:2,explanation:"Fórmula: (idade/4)+4 = (2/4)+4 = 4,5 mm sem cuff."},
+{q:"Crupe grave com estridor em repouso: conduta farmacológica inicial?",options:["A. Broncodilatador nebulizado","B. Adrenalina nebulizada + dexametasona","C. Amoxicilina oral","D. Salbutamol IV"],correct:1,explanation:"Crupe grave: adrenalina nebulizada (efeito rápido) + dexametasona (redução do edema)."},
+{q:"Sinais de obstrução de via aérea alta em criança:",options:["A. Estridor expiratório e sibilos difusos","B. Estridor inspiratório, disfagia, postura em tripé, sialorreia","C. Gemência expiratória e retrações subcostais","D. Cianose central sem ruídos"],correct:1,explanation:"Obstrução alta: estridor inspiratório, postura em tripé, sialorreia (epiglotite)."},
+{q:"Hiperventilação durante RCP pediátrica causa:",options:["A. Melhora da oxigenação","B. Aumento da pressão intratorácica e redução do débito cardíaco","C. Alcalose metabólica protetora","D. Nenhum efeito adverso"],correct:1,explanation:"Hiperventilação aumenta pressão intratorácica, reduz retorno venoso e prejudica o DC."},
+{q:"Manobra de posicionamento que melhora via aérea em lactentes:",options:["A. Hiperextensão cervical máxima","B. Posição neutra ou ligeiramente estendida + elevação do mento","C. Flexão cervical","D. Nenhuma"],correct:1,explanation:"Em lactentes: posição neutra + elevação do mento; hiperextensão pode obstruir."},
+{q:"Asma grave com MV ausente em criança: conduta imediata?",options:["A. Aguardar broncodilatador inalatório","B. Salbutamol IV + MgSO4 IV + suporte ventilatório","C. Corticoide oral e observação","D. Antibiótico empírico"],correct:1,explanation:"Asma quase fatal: broncodilatador sistêmico + MgSO4 IV + suporte ventilatório."},
+{q:"Causa mais comum de insuf. respiratória em lactentes < 6 meses:",options:["A. Asma","B. Bronquiolite viral (VSR)","C. Pneumonia bacteriana","D. Corpo estranho"],correct:1,explanation:"Bronquiolite pelo VSR é a principal causa de internação respiratória em lactentes."}
+]},
+{name:"Choque Hipovolêmico",icon:"🩸",patientCase:"Criança de 5 anos, 18 kg, trauma abdominal fechado. FC 162 bpm, PA 78/50 mmHg, TEC 5s, pele fria e pálida. GCS 12.",questions:[
+{q:"Volume de cristaloide inicial no choque hemorrágico pediátrico:",options:["A. 5 mL/kg","B. 20 mL/kg de SF ou RL em bolus","C. 40 mL/kg imediato","D. 10 mL/kg de albumina"],correct:1,explanation:"PALS: 20 mL/kg de cristaloide isotônico como bolus inicial."},
+{q:"Após 3 bolus de cristaloide sem melhora: próximo passo?",options:["A. Mais 40 mL/kg","B. Hemácias 10-15 mL/kg","C. Vasopressor imediato","D. Albumina 5%"],correct:1,explanation:"Sem resposta a 60 mL/kg: transfundir hemácias 10-15 mL/kg; considerar cirurgia."},
+{q:"Sinal mais precoce de choque hipovolêmico em criança:",options:["A. Hipotensão","B. Taquicardia com TEC prolongado e agitação","C. Oligúria","D. Hipotensão e rebaixamento"],correct:1,explanation:"Crianças compensam bem; taquicardia + TEC prolongado são os primeiros sinais."},
+{q:"Diurese mínima alvo na ressuscitação em crianças (1-8 anos):",options:["A. 0,5 mL/kg/h","B. 1 mL/kg/h","C. 2 mL/kg/h","D. 3 mL/kg/h"],correct:1,explanation:"Alvo: 1 mL/kg/h em crianças indica perfusão renal adequada."},
+{q:"Hipotensão em criança de 5 anos é PAS abaixo de:",options:["A. 60 mmHg","B. 70 mmHg","C. 80 mmHg (70 + 2×idade)","D. 90 mmHg"],correct:2,explanation:"Hipotensão: PAS < 70 + (2 x idade) mmHg; aos 5 anos = 80 mmHg."},
+{q:"Acesso vascular quando não há IV em criança em choque:",options:["A. Dissecção venosa","B. Acesso intraósseo","C. CVC","D. Femoral percutâneo"],correct:1,explanation:"IO: rápido (<1 min), seguro, permite fluidos, drogas e hemoderivados."},
+{q:"Solução que NÃO deve ser usada como expansor volêmico:",options:["A. SF 0,9%","B. Ringer Lactato","C. Soro glicosado 5% isolado","D. Plasma fresco congelado"],correct:2,explanation:"SG 5% não é expansor; distribui pelo intracelular e causa hiponatremia."},
+{q:"Choque hemorrágico classe III-IV: hemocomponente prioritário?",options:["A. Albumina 20%","B. Hemácias + plasma fresco (proporção 1:1)","C. Plaquetas isoladas","D. Cristaloide em grandes volumes"],correct:1,explanation:"Hemorragia grave: CH + PFC 1:1 para corrigir coagulopatia dilucional."},
+{q:"Sinais de choque compensado — TODOS exceto:",options:["A. Taquicardia","B. TEC > 2 s","C. Hipotensão","D. Pele fria com pulsos centrais preservados"],correct:2,explanation:"No choque compensado a PA é mantida; hipotensão = choque descompensado."},
+{q:"Temperatura das soluções de ressuscitação deve ser:",options:["A. Gelada","B. Aquecida 37-39°C","C. Temperatura ambiente","D. Não importa"],correct:1,explanation:"Fluidos aquecidos previnem hipotermia (que agrava coagulopatia e função cardíaca)."},
+{q:"Criança em choque hipovolêmico com abdômen agudo: prioridade?",options:["A. TC antes de qualquer intervenção","B. Ressuscitação inicial + controle cirúrgico urgente da hemorragia","C. Aguardar estabilização total","D. Antibiótico antes da cirurgia"],correct:1,explanation:"Hemorragia interna: ressuscitação + cirurgia de controle de dano são complementares."},
+{q:"Achado no FAST que indica hemorragia abdominal grave:",options:["A. Derrame pleural bilateral","B. Líquido livre em peritônio (Morrison, esplenorrenal, Douglas)","C. Dilatação de alças","D. Espessamento vesical"],correct:1,explanation:"FAST: líquido livre peritonial indica hemorragia intra-abdominal."},
+{q:"Pressão de pulso estreita (diferencial < 20 mmHg) em criança chocada indica:",options:["A. Choque distributivo","B. Vasoconstrição intensa com baixo débito","C. Hipertensão intracraniana","D. Insuficiência aórtica"],correct:1,explanation:"Pressão de pulso estreita reflete vasoconstrição compensatória com queda do volume sistólico."},
+{q:"Sinal clínico de ressuscitação volêmica eficaz:",options:["A. Manutenção da taquicardia","B. Melhora do TEC, redução da FC, retorno da diurese e melhora da consciência","C. Elevação isolada da PA","D. Desaparecimento das retrações"],correct:1,explanation:"FC normaliza, TEC < 2 s, diurese retorna, consciência melhora."},
+{q:"Na abordagem ABCDE do trauma, 'C' inclui:",options:["A. Apenas verificar PA","B. Controle de hemorragia, acesso vascular, avaliação de perfusão e ressuscitação","C. Checagem do pulso central","D. Ausculta cardíaca"],correct:1,explanation:"C no trauma: controlar hemorragias + acessos + bolus + avaliar perfusão."}
+]},
+{name:"Anafilaxia",icon:"🚨",patientCase:"Criança de 8 anos, 25 kg, após ingestão de amendoim. Urticária generalizada, estridor inspiratório, sibilos difusos, PA 65/30 mmHg, agitada. SpO2 88%.",questions:[
+{q:"Primeira droga na anafilaxia grave pediátrica:",options:["A. Hidrocortisona IV","B. Difenidramina IM","C. Adrenalina 0,01 mg/kg IM (coxa anterolateral)","D. Salbutamol nebulizado"],correct:2,explanation:"Adrenalina IM é o tratamento de 1ª linha da anafilaxia."},
+{q:"Dose de adrenalina IM na anafilaxia pediátrica:",options:["A. 0,001 mg/kg","B. 0,01 mg/kg (máx. 0,5 mg) solução 1:1000","C. 0,1 mg/kg","D. 1 mg fixo"],correct:1,explanation:"Adrenalina IM: 0,01 mg/kg (máx. 0,5 mg) da solução 1:1000."},
+{q:"Por que adrenalina IM e não SC na anafilaxia?",options:["A. SC causa necrose","B. IM tem absorção mais rápida e pico plasmático maior","C. SC causa arritmias","D. Não há diferença"],correct:1,explanation:"IM na coxa tem absorção mais rápida e pico maior que SC."},
+{q:"Anti-histamínico na anafilaxia deve ser usado:",options:["A. Como 1ª droga","B. Como adjuvante após adrenalina","C. Somente para urticária leve","D. Contraindicado < 2 anos"],correct:1,explanation:"Anti-H1 são adjuvantes; nunca substituir ou retardar a adrenalina."},
+{q:"Posição para criança com anafilaxia e hipotensão:",options:["A. Sentada","B. Decúbito dorsal com MMII elevados","C. Decúbito lateral","D. Ortostática"],correct:1,explanation:"Decúbito + MMII elevados aumenta retorno venoso; sentar piora a hipotensão."},
+{q:"Objetivo principal do corticosteroide na anafilaxia:",options:["A. Efeito imediato na hipotensão","B. Prevenir reação bifásica tardia","C. Substituir a adrenalina","D. Reverter broncoespasmo imediatamente"],correct:1,explanation:"Corticoide age em horas prevenindo a reação bifásica em 4-8h."},
+{q:"Anafilaxia refratária à adrenalina IM: próxima conduta?",options:["A. Difenidramina em dose maior","B. Adrenalina IV em infusão + ressuscitação volêmica","C. Corticoide IV em alta dose","D. Aguardar anti-histamínico"],correct:1,explanation:"Anafilaxia refratária: adrenalina IV em infusão contínua + bolus de cristaloide."},
+{q:"Broncoespasmo na anafilaxia: tratamento adjuvante?",options:["A. Adrenalina SC baixa dose","B. Salbutamol nebulizado","C. Teofilina IV","D. Corticoide inalatório"],correct:1,explanation:"Salbutamol nebulizado é adjuvante para broncoespasmo persistente após adrenalina."},
+{q:"Tempo de observação após anafilaxia moderada/grave:",options:["A. 1 hora","B. 4-6 horas (ou 24h em casos graves)","C. 30 min se melhora completa","D. Alta após adrenalina"],correct:1,explanation:"Mínimo 4-6h de observação pelo risco de reação bifásica."},
+{q:"Estridor laríngeo grave sem melhora com adrenalina IM:",options:["A. Repetir IM e aguardar","B. Adrenalina nebulizada + preparar via aérea avançada","C. Anti-histamínico IV","D. Corticoide e observar"],correct:1,explanation:"Estridor refratário = edema glótico grave; preparar IOT + adrenalina nebulizada."},
+{q:"Mecanismo da hipotensão na anafilaxia:",options:["A. Depressão miocárdica direta","B. Vasodilatação + aumento de permeabilidade vascular","C. Bradicardia reflexa","D. Obstrução ao fluxo ventricular"],correct:1,explanation:"Histamina causa vasodilatação + permeabilidade aumentada → choque distributivo."},
+{q:"Glucagon está indicado na anafilaxia refratária em pacientes com:",options:["A. Uso de corticosteroides","B. Uso de betabloqueadores","C. Uso de anti-histamínicos","D. Uso de IECA"],correct:1,explanation:"Betabloqueadores antagonizam adrenalina; glucagon IV supera esse bloqueio."},
+{q:"Seguimento após anafilaxia em criança:",options:["A. Nenhum se melhora completa","B. Adrenalina autoinjetável + encaminhamento para alergologista","C. Apenas orientação verbal","D. Re-exposição controlada em 1 semana"],correct:1,explanation:"Alta: prescrever EpiPen + alergologista para testes e imunoterapia."},
+{q:"Adrenalina em anafilaxia por picada de inseto deve ser aplicada:",options:["A. No local da picada","B. Na coxa anterolateral contralateral","C. No braço ipsilateral","D. SC no abdômen"],correct:1,explanation:"Aplicar na coxa contralateral para evitar absorção lenta pelo edema local."},
+{q:"Achado que NÃO é critério diagnóstico de anafilaxia:",options:["A. Urticária + angioedema após alérgeno","B. Broncoespasmo + hipotensão","C. Febre alta isolada","D. Hipotensão isolada após alérgeno conhecido"],correct:2,explanation:"Febre isolada não é critério de anafilaxia; hipotensão após alérgeno conhecido SIM é."}
+]},
+{name:"Status Epilepticus",icon:"🧠",patientCase:"Criança de 3 anos, 14 kg, convulsionando há 20 min. Crise tônico-clônica generalizada persistente. SpO2 90%, FC 145 bpm, T 38,2°C.",questions:[
+{q:"Definição de status epilepticus em crianças:",options:["A. Convulsão ≥ 5 min ou 2 crises sem recuperação entre elas","B. Convulsão > 30 min","C. Qualquer crise febril em lactente","D. Crise > 10 min com febre"],correct:0,explanation:"SE: crise ≥ 5 min OU 2 crises sem recuperação da consciência (definição operacional PALS)."},
+{q:"Primeira droga no status epilepticus na emergência sem acesso IV:",options:["A. Fenitoína IV","B. Fenobarbital IV","C. Midazolam IM ou intranasal","D. Ácido valpróico IV"],correct:2,explanation:"Benzodiazepínico é 1ª linha; midazolam IM/IN não requer acesso venoso."},
+{q:"Dose de midazolam IM no SE pediátrico:",options:["A. 0,05 mg/kg","B. 0,1-0,2 mg/kg (máx. 10 mg)","C. 0,5 mg/kg","D. 1 mg fixo"],correct:1,explanation:"Midazolam IM: 0,1-0,2 mg/kg (máx. 10 mg)."},
+{q:"Dose de diazepam IV no SE:",options:["A. 0,1 mg/kg","B. 0,2-0,5 mg/kg IV lento (máx. 10 mg)","C. 1 mg/kg","D. 2 mg/kg"],correct:1,explanation:"Diazepam IV: 0,2-0,5 mg/kg (máx. 10 mg) administrado lentamente."},
+{q:"Se benzodiazepínico falhar (SE refratário): 2ª linha?",options:["A. Repetir BZD em dose dobrada","B. Fenitoína/fosfenitoína IV OU fenobarbital IV OU VPA IV","C. Propofol imediato","D. Ketamina IM"],correct:1,explanation:"2ª linha: fenitoína 20 mg/kg, fosfenitoína 20 mgPE/kg, fenobarbital 20 mg/kg ou VPA 40 mg/kg."},
+{q:"Cuidado na administração de fenitoína IV:",options:["A. Infundir rápido em bólus","B. Lentamente (1 mg/kg/min, máx. 50 mg/min) com monitoramento de ECG e PA","C. Diluir em SG 5%","D. Sem monitoramento"],correct:1,explanation:"Fenitoína IV: máx. 1 mg/kg/min; pode causar hipotensão e arritmia se rápida."},
+{q:"Causa mais comum de SE em crianças < 5 anos:",options:["A. Tumor cerebral","B. AVC","C. Crise febril prolongada","D. Abstinência de antiepilépticos"],correct:2,explanation:"Convulsão febril complexa/prolongada é a causa mais frequente de SE em < 5 anos."},
+{q:"Exame laboratorial prioritário para excluir causa tratável no SE:",options:["A. EEG imediato","B. Glicemia capilar","C. TC de crânio","D. Punção lombar imediata"],correct:1,explanation:"Hipoglicemia é tratável e urgente; glicemia capilar é essencial na avaliação inicial."},
+{q:"Posicionamento correto durante crise convulsiva ativa:",options:["A. Decúbito dorsal com cabeça estendida","B. Decúbito lateral para evitar aspiração","C. Sentada","D. Prona"],correct:1,explanation:"Decúbito lateral: reduz risco de aspiração durante a crise."},
+{q:"SE superrefratário (> 24h ou falha de 2ª linha): opções incluem:",options:["A. Doses crescentes de BZD","B. Anestesia geral (midazolam/propofol) + UTI","C. Cirurgia de emergência","D. Eletroconvulsoterapia"],correct:1,explanation:"SE superrefratário: anestesia geral com monitoramento EEG contínuo em UTI."},
+{q:"Antiepiléptico IV com melhor perfil de segurança no SE:",options:["A. Fenitoína (cardiotóxico)","B. Levetiracetam IV (menor toxicidade, sem interações)","C. Carbamazepina IV","D. Clonazepam oral"],correct:1,explanation:"Levetiracetam IV 60 mg/kg: boa eficácia e perfil de segurança favorável."},
+{q:"Hipertermia no SE deve ser tratada porque:",options:["A. Não tem impacto no cérebro","B. Agrava lesão neuronal e pode desencadear novas crises","C. Apenas conforto","D. Sempre sinal de meningite"],correct:1,explanation:"Temperatura > 38°C aumenta metabolismo neuronal e agrava lesão cerebral."},
+{q:"Quando indicar PL no SE febril em < 18 meses?",options:["A. Antes de qualquer droga","B. Após estabilização, se suspeita de meningite/encefalite","C. Nunca < 18 meses","D. Somente se TC normal"],correct:1,explanation:"PL após estabilização se suspeita de neuroinfecção; não atrasar ATB se indicado."},
+{q:"Depressão respiratória após BZD no SE deve ser manejada com:",options:["A. Flumazenil IV","B. Suporte ventilatório (VBM/IOT)","C. Estimulação dolorosa","D. Adrenalina IV"],correct:1,explanation:"Suporte ventilatório é sempre preferível à reversão com flumazenil."},
+{q:"Objetivo do tratamento do SE além de cessar as crises:",options:["A. Reduzir a temperatura","B. Prevenir lesão neuronal pela hipóxia, hipoglicemia e hipertermia","C. Sedar completamente","D. Normalizar EEG em 1 hora"],correct:1,explanation:"Além de cessar crises: corrigir hipóxia, hipoglicemia, hipertermia."}
+]},
+{name:"Choque Distributivo",icon:"🌡️",patientCase:"Adolescente de 14 anos, 50 kg, lesão medular alta após mergulho. FC 58 bpm, PA 70/30 mmHg, pele quente e rosada, sem dor abaixo do nível da lesão.",questions:[
+{q:"Choque neurogênico difere do hipovolêmico por:",options:["A. Sempre taquicardia","B. Bradicardia paradoxal com vasodilatação (perda do tônus simpático)","C. TEC prolongado com pele fria","D. Ausência de hipotensão"],correct:1,explanation:"Choque neurogênico: hipotensão + bradicardia + vasodilatação por perda do tônus simpático."},
+{q:"Vasopressor de escolha no choque neurogênico:",options:["A. Adrenalina","B. Noradrenalina","C. Dopamina em baixa dose","D. Fenilefrina"],correct:1,explanation:"Noradrenalina é preferida no choque neurogênico: vasopressor sem taquicardia excessiva."},
+{q:"Causa de vasoplegia no choque distributivo séptico:",options:["A. Hipovolemia absoluta","B. Mediadores inflamatórios (NO, prostaglandinas) causando vasodilatação","C. Depressão miocárdica isolada","D. Oclusão de pequenos vasos"],correct:1,explanation:"Mediadores inflamatórios causam vasodilatação maciça → choque distributivo."},
+{q:"Atropina pode ser útil no choque neurogênico quando há:",options:["A. Hipertensão","B. Bradicardia sintomática refratária","C. Hiperglicemia","D. Febre alta"],correct:1,explanation:"Bradicardia sintomática no choque neurogênico pode ser tratada com atropina."},
+{q:"Choque anafilático é distributivo porque:",options:["A. Há perda de sangue","B. Vasodilatação + extravasamento plasmático por histamina","C. Depressão cardíaca primária","D. Obstrução pulmonar"],correct:1,explanation:"Anafilaxia: vasodilatação maciça + permeabilidade aumentada → choque distributivo."},
+{q:"Milrinona está indicada no choque distributivo?",options:["A. Sim, é o vasopressor padrão","B. Não; milrinona é vasodilatador e piora hipotensão","C. Sim, para bradicardia","D. Somente em choque misto"],correct:1,explanation:"Milrinona é inodilatador; no choque distributivo (já vasodilatado) pode agravar hipotensão."},
+{q:"Alvo de PAM para neuroprotecção na lesão medular aguda:",options:["A. PAM > 50 mmHg","B. PAM 85-90 mmHg nas primeiras 7 dias","C. PAM > 70 mmHg apenas","D. Qualquer PA acima do hipotensivo"],correct:1,explanation:"PAM 85-90 mmHg por 7 dias visa preservar perfusão medular e minimizar lesão secundária."},
+{q:"Choque distributivo por insuficiência adrenal: tratamento específico:",options:["A. Noradrenalina isolada","B. Hidrocortisona IV (2 mg/kg) + fluidos","C. Dexametasona oral","D. ACTH IM"],correct:1,explanation:"Crise adrenal: hidrocortisona IV imediata + ressuscitação volêmica."},
+{q:"Dobutamina é indicada no choque distributivo com:",options:["A. Vasodilatação pura","B. Disfunção ventricular associada","C. Taquicardia acentuada","D. Hipertensão"],correct:1,explanation:"Dobutamina é útil quando há disfunção miocárdica concomitante ao choque distributivo."},
+{q:"Critério que NÃO faz parte da SIRS em crianças:",options:["A. Temperatura > 38,5°C ou < 36°C","B. Leucocitose ou leucopenia","C. Hipertensão arterial","D. Taquicardia ou taquipneia"],correct:2,explanation:"SIRS não inclui hipertensão; inclui temperatura anormal + leucócitos + taquicardia/taquipneia."},
+{q:"Alvo de ScvO2 durante ressuscitação do choque séptico:",options:["A. < 60%","B. ≥ 70%","C. 50-60%","D. > 90%"],correct:1,explanation:"ScvO2 ≥ 70% indica equilíbrio adequado entre oferta e consumo de O2."},
+{q:"Vasopressina no choque distributivo refratário é:",options:["A. 1ª linha sempre","B. Vasopressor adjuvante quando noradrenalina em dose alta é insuficiente","C. Apenas antidiurético","D. Contraindicada em crianças"],correct:1,explanation:"Vasopressina em baixas doses é adjuvante em choque vasodilatado refratário a catecolaminas."},
+{q:"Choque por síndrome do choque tóxico: tratamento do foco:",options:["A. ATB oral","B. Controle cirúrgico do foco + ATB IV de amplo espectro","C. Aguardar 48h","D. Imunoglobulina isolada"],correct:1,explanation:"Remoção cirúrgica do foco + ATB IV são essenciais no choque tóxico."},
+{q:"Exame que guia infusão de fluidos evitando sobrecarga no choque distributivo:",options:["A. PVC isolada","B. Avaliação dinâmica de responsividade (variação PP, VExUS, US)","C. RX de tórax","D. Albumina sérica"],correct:1,explanation:"Parâmetros dinâmicos são superiores à PVC para guiar fluidos."},
+{q:"Choque distributivo pode cursar com pele fria quando:",options:["A. Nunca","B. Fase tardia com disfunção cardíaca ou hipoperfusão profunda","C. Apenas em neonatos","D. Somente anafilaxia"],correct:1,explanation:"No choque distributivo tardio com disfunção cardíaca, a pele pode ficar fria."}
+]},
+{name:"Pós-PCR",icon:"🏥",patientCase:"Criança de 6 anos, 20 kg, ROSC após 18 min de RCP. Inconsciente (GCS 5), intubada. SpO2 96%, PA 80/45 mmHg, FC 120 bpm, T 37,8°C.",questions:[
+{q:"Objetivo do controle direcionado de temperatura (CDT) pós-PCR:",options:["A. Tratar infecção","B. Reduzir lesão neurológica secundária à hipóxia-isquemia","C. Prevenir convulsões febris","D. Melhorar débito cardíaco"],correct:1,explanation:"CDT (32-36°C) reduz metabolismo cerebral e lesão por reperfusão após PCR."},
+{q:"Temperatura alvo no CDT pós-PCR pediátrico:",options:["A. 28-30°C","B. 32-34°C ou 36-37,5°C por 48-72h","C. 37-38°C sempre","D. Sem alvo"],correct:1,explanation:"PALS: CDT 32-34°C (hipotermia) ou 36-37,5°C (normotermia estrita) por 48-72h."},
+{q:"Alvo de SpO2 no pós-PCR para evitar hiperóxia:",options:["A. 100% sempre","B. 94-99%","C. 88-92%","D. Qualquer > 90%"],correct:1,explanation:"Hiperóxia aumenta lesão de reperfusão; alvo: SpO2 94-99%."},
+{q:"Hipotensão no pós-PCR deve ser corrigida porque:",options:["A. Sem impacto cerebral","B. Agrava lesão neurológica por hipoperfusão","C. Apenas desconforto","D. Previne edema pulmonar"],correct:1,explanation:"PAM abaixo do normal compromete perfusão cerebral pós-isquemia."},
+{q:"Alvo de glicemia no pós-PCR pediátrico:",options:["A. 60-80 mg/dL","B. 80-180 mg/dL","C. 180-250 mg/dL","D. > 250 mg/dL"],correct:1,explanation:"Manter 80-180 mg/dL; hipo e hiperglicemia grave pioram prognóstico neurológico."},
+{q:"EEG contínuo no pós-PCR serve para:",options:["A. Diagnóstico de morte encefálica","B. Detectar crises subclínicas (SE não convulsivo)","C. Guiar dose de sedação","D. Monitorar temperatura cerebral"],correct:1,explanation:"EEG detecta SE não convulsivo (frequente pós-PCR) que agrava lesão neurológica."},
+{q:"ETCO2 pós-intubação no pós-PCR deve ser mantida em:",options:["A. 20-30 mmHg (hipocapnia)","B. 35-45 mmHg (normocapnia)","C. 50-60 mmHg","D. > 60 mmHg"],correct:1,explanation:"Normocapnia (35-45 mmHg); hipocapnia causa vasoconstrição cerebral."},
+{q:"Prognóstico neurológico no pós-PCR deve ser avaliado:",options:["A. Nas primeiras 2 horas","B. Após 72h de CDT com exame + EEG + neuroimagem","C. Imediatamente após ROSC","D. Apenas por RNM na 1ª hora"],correct:1,explanation:"Avaliação prognóstica após 72h de CDT; exame precoce é impreciso pela sedação."},
+{q:"Achado no EEG de prognóstico muito desfavorável pós-PCR:",options:["A. Ritmo lento difuso","B. Padrão de surto-supressão ou isoelétrico persistente","C. Ondas delta","D. Alentecimento focal"],correct:1,explanation:"Surto-supressão ou EEG isoelétrico persistente após reaquecimento indica prognóstico grave."},
+{q:"PAM mínima alvo no suporte hemodinâmico pós-PCR:",options:["A. 40 mmHg","B. Percentil 5 para a idade (ou > 60-65 mmHg)","C. 90 mmHg sempre","D. Qualquer > 50 mmHg"],correct:1,explanation:"PAM acima do percentil 5 (ou > 60-65 mmHg) é o alvo mínimo para perfusão pós-PCR."},
+{q:"Convulsões no pós-PCR devem ser tratadas porque:",options:["A. Não impactam o prognóstico","B. Aumentam metabolismo cerebral e agravam lesão","C. São sempre benignas","D. Indicam boa recuperação"],correct:1,explanation:"Crises aumentam consumo metabólico cerebral pós-isquemia; tratar prontamente."},
+{q:"Causas reversíveis (5H e 5T) no pós-PCR devem ser avaliadas:",options:["A. Somente durante RCP","B. Continuamente no pós-PCR para guiar tratamento","C. Apenas em nova PCR","D. Somente na UTI após 24h"],correct:1,explanation:"As causas reversíveis devem ser identificadas e corrigidas durante e após a RCP."},
+{q:"Papel do ecocardiograma no pós-PCR pediátrico:",options:["A. Confirmar diagnóstico de PCR","B. Avaliar função ventricular, guiar suporte e identificar causa","C. Medir temperatura miocárdica","D. Verificar posição do TOT"],correct:1,explanation:"Eco avalia disfunção miocárdica pós-PCR, guia vasopressores/inotrópicos e busca etiologia."},
+{q:"Reaquecimento após hipotermia terapêutica deve ser:",options:["A. Rápido (1-2°C/h)","B. Lento (0,25-0,5°C/h) para evitar hipertermia de rebote","C. Passivo sem controle","D. Banho quente imediato"],correct:1,explanation:"Reaquecimento lento previne hipertermia de rebote que agrava lesão cerebral."},
+{q:"Maior causa de mortalidade pós-PCR intra-hospitalar pediátrica:",options:["A. Infecção hospitalar","B. Síndrome pós-PCR (disfunção miocárdica + lesão cerebral)","C. Sangramento cirúrgico","D. Insuficiência renal isolada"],correct:1,explanation:"Síndrome pós-PCR: combinação de disfunção miocárdica, lesão cerebral e falência orgânica múltipla."}
+]}
+{name:"HARD — Trauma Pré-Hosp.",icon:"🚑",isHard:true,patientCase:"CENÁRIO: Acidente com ônibus escolar vs. carreta em rodovia. 38 vítimas confirmadas, sendo 22 crianças (4-16 anos). Você é o médico coordenador do SAMU. Recursos iniciais: 2 UTI móveis, 1 USA básica. Acione protocolo START/JumpSTART e gerencie o MCI.",questions:[
+{q:"Na triagem START/JumpSTART, criança apneica que não respira após reposicionamento de via aérea deve ser classificada como:",options:["A. VERDE — menor prioridade","B. AMARELO — urgente","C. VERMELHO — imediato","D. PRETO — expectante/óbito"],correct:3,explanation:"No JumpSTART, apneia persistente após abertura de VA = PRETO (expectante). No adulto START é igual."},
+{q:"No JumpSTART, criança apneica após abertura de VA, com pulso palpável, recebe 5 ventilações de resgate. Se respira após, é classificada como:",options:["A. PRETO","B. VERMELHO — imediato","C. AMARELO","D. VERDE"],correct:1,explanation:"JumpSTART: criança apneica com pulso que respira após 5 ventilações = VERMELHO (imediato)."},
+{q:"Qual a sequência correta do JumpSTART para triagem pediátrica em MCI?",options:["A. Respiração → Pulso → AVPU → FR","B. Deambula? → Respiração → Pulso → 5 ventilações se apneica → FR → Perfusão → AVPU","C. FR → PA → Glasgow → Pulso","D. AVPU → FR → TEC → Pulso"],correct:1,explanation:"JumpSTART: deambula=VERDE → respiração → pulso (se apneica) → 5 ventilações → FR/perfusão/AVPU."},
+{q:"Criança de 8 anos, FR 32 irpm, TEC 3s, responde somente à dor (P no AVPU). Classificação JumpSTART:",options:["A. VERDE","B. AMARELO","C. VERMELHO","D. PRETO"],correct:2,explanation:"FR >30, TEC >2s OU resposta somente à dor = qualquer 1 critério = VERMELHO no JumpSTART."},
+{q:"No PHTLS, a 'hora de ouro' no trauma grave pediátrico refere-se a:",options:["A. Tempo de chegada do helicóptero","B. Intervalo entre o trauma e o controle cirúrgico definitivo da hemorragia","C. Duração do atendimento pré-hospitalar","D. Tempo de intubação no campo"],correct:1,explanation:"'Hora de ouro': intervalo trauma-cirurgia definitiva; cada minuto de atraso aumenta mortalidade."},
+{q:"No trauma pediátrico, o índice de trauma pediátrico (ITP/PTS) considera 6 componentes. Escore ≤ 8 indica:",options:["A. Trauma leve, alta hospitalar direta","B. Necessidade de trauma center pediátrico","C. Apenas observação ambulatorial","D. Sem necessidade de cirurgia"],correct:1,explanation:"PTS ≤ 8: necessidade de trauma center pediátrico; ≤ 0 prediz mortalidade > 98%."},
+{q:"Criança com TCE grave, GCS 6, suspeita de hipertensão intracraniana. Qual manobra ventilatória TRANSITÓRIA é aceitável no pré-hospitalar?",options:["A. Hiperventilação agressiva para ETCO2 < 25 mmHg","B. Hiperventilação leve (ETCO2 35 mmHg) apenas se sinais de herniação","C. Hipercapnia permissiva (ETCO2 > 55 mmHg)","D. Apneia controlada para reduzir PIC"],correct:1,explanation:"Hiperventilação apenas com sinais de herniação (midríase, postura extensora); alvo ETCO2 30-35 mmHg."},
+{q:"Acesso IO tibial proximal em criança de 5 anos: em qual posição anatômica?",options:["A. Face lateral da tíbia, 3 cm distal ao joelho","B. Face anteromedial, 1-2 cm distal à tuberosidade tibial","C. Maléolo medial","D. Cabeça do fêmur"],correct:1,explanation:"IO tibial: face anteromedial, 1-2 cm distal à tuberosidade tibial, ângulo de 90° ou ligeiramente caudal."},
+{q:"No controle de hemorragia externa grave em MCI pediátrico, a sequência PHTLS é:",options:["A. Curativo oclusivo → torniquete → pressão direta","B. Pressão direta → curativo compressivo → torniquete se falhar em extremidades","C. Torniquete imediato em qualquer hemorragia","D. Aguardar acesso IV antes de qualquer compressão"],correct:1,explanation:"PHTLS: pressão direta → curativo compressivo hemostático → torniquete em hemorragia de extremidade refratária."},
+{q:"Torniquete em criança: tempo máximo seguro antes de lesão isquêmica significativa:",options:["A. 15 minutos","B. 30 minutos","C. Até 2 horas (registrar horário de aplicação)","D. Sem limite se necessário"],correct:2,explanation:"Torniquete: até 2h é seguro se registrado o horário; além disso, risco de lesão isquêmica permanente."},
+{q:"Pneumotórax hipertensivo em criança vítima de trauma torácico. Diagnóstico pré-hospitalar baseia-se em:",options:["A. RX de tórax portátil","B. Clínica: ausência de MV unilateral, distensão jugular, desvio traqueal, instabilidade","C. US FAST abdominal","D. Gasometria arterial"],correct:1,explanation:"Pneumotórax hipertensivo é diagnóstico CLÍNICO; não aguardar exames para descompressão."},
+{q:"Descompressão de pneumotórax hipertensivo por punção em criança: local correto?",options:["A. 5° EIC linha axilar anterior","B. 2° EIC linha hemiclavicular (ou 4°-5° EIC linha axilar média)","C. Espaço subxifoide","D. 7° EIC linha paravertebral"],correct:1,explanation:"Punção de alívio: 2° EIC linha hemiclavicular ou 4°-5° EIC linha axilar média (acesso mais confiável)."},
+{q:"Tamponamento cardíaco pós-trauma em criança: tríade de Beck inclui:",options:["A. Hipertensão + bradicardia + midríase","B. Hipotensão + turgência jugular + abafamento de bulhas","C. Taquicardia + hipertensão + cianose","D. Hipotensão + broncoespasmo + TEC prolongado"],correct:1,explanation:"Tríade de Beck: hipotensão + turgência jugular + bulhas abafadas = tamponamento."},
+{q:"No MCI com recursos limitados, criança VERMELHO com TCE grave e criança VERMELHO com choque hemorrágico controlável. Prioridade de evacuação para o trauma center:",options:["A. TCE grave tem prioridade absoluta","B. Choque hemorrágico controlável tem maior chance de sobrevida com intervenção — prioridade","C. Ambas igualmente, evacuação simultânea","D. AMARELO tem prioridade sobre VERMELHO em MCI"],correct:1,explanation:"Triagem em MCI: priorizar vítimas com maior probabilidade de sobrevida com intervenção disponível."},
+{q:"Criança de 10 anos com trauma abdominal fechado e FAST positivo, PA 70 mmHg. Conduta PHTLS pré-hospitalar:",options:["A. Aguardar PA > 90 antes de transportar","B. Acesso IO/IV + bolus 20 mL/kg + transporte imediato para cirurgia","C. Infusão de 2L de cristaloide antes do transporte","D. FAST negativo exclui lesão abdominal"],correct:1,explanation:"Hemorragia intra-abdominal: acesso vascular + ressuscitação mínima + transporte urgente para cirurgia."},
+{q:"Hipotensão permissiva no trauma hemorrágico pediátrico penetrante sem TCE visa manter PAS:",options:["A. > 90 mmHg","B. 50-60 mmHg para reduzir hemorragia","C. 80-90 mmHg ou pulso radial palpável até controle cirúrgico","D. PA não é alvo, apenas FC"],correct:2,explanation:"Hipotensão permissiva: PAS 80-90 mmHg (ou pulso radial palpável) até hemostasia cirúrgica definitiva."},
+{q:"Qual é o critério de inclusão para protocolo de transfusão maciça (PTM) em pediatria?",options:["A. Hemoglobina < 10 g/dL","B. Perda estimada > 40 mL/kg ou necessidade de >1 concentrado de hemácias em 24h","C. FC > 150 bpm isolada","D. Lactato > 2 mmol/L"],correct:1,explanation:"PTM pediátrico: perda > 40 mL/kg ou transfusão > 1 CH/24h; relação CH:PFC:plaquetas 1:1:1."},
+{q:"No trauma raquimedular cervical pediátrico, a imobilização em maca longa com colar cervical em lactente requer:",options:["A. Coxim sob os ombros para compensar a occipital proeminente","B. Hiperextensão cervical máxima","C. Apenas imobilização manual sem colar","D. Colar adulto adaptado"],correct:0,explanation:"Lactentes têm occipital proeminente; coxim sob ombros mantém posição neutra evitando flexão cervical."},
+{q:"Criança de 7 anos, TCE moderado, GCS 12, agitada. Qual analgossedação pré-hospitalar tem menor risco de depressão respiratória?",options:["A. Midazolam 0,2 mg/kg IV","B. Cetamina 1-2 mg/kg IV ou IM","C. Fentanil 5 mcg/kg IV","D. Propofol 2 mg/kg IV"],correct:1,explanation:"Cetamina: mantém tônus de VA, preserva reflexos, analgossedação segura no TCE moderado (revisão atual)."},
+{q:"Síndrome de esmagamento (crush) em criança soterrada: risco de vida imediato após liberação é:",options:["A. Hipoglicemia","B. Hipercalemia + acidose + mioglobinúria → PCR e IRA","C. Hipertermia maligna","D. Colapso pulmonar"],correct:1,explanation:"Crush: liberação de K+, mioglobina e ácidos → hipercalemia letal + IRA; hidratar antes da liberação."},
+{q:"No trauma pediátrico, o sinal de Grey-Turner (equimose em flanco) sugere:",options:["A. Fratura de costelas","B. Hemorragia retroperitoneal","C. Pneumotórax","D. Contusão miocárdica"],correct:1,explanation:"Grey-Turner: equimose em flanco indica hemorragia retroperitoneal (pode demorar horas a aparecer)."},
+{q:"Lesão por desaceleração em criança (cinto de segurança mal posicionado): tríade de lesões associada:",options:["A. Fratura de clavícula + contusão pulmonar + fratura de fêmur","B. Fratura lombar por flexão-distração (Chance) + lesão intestinal + contusão abdominal (sinal do cinto)","C. TCE + pneumotórax + fratura de bacia","D. Fratura de costelas + hemotórax + ruptura de aorta"],correct:1,explanation:"Sinal do cinto + fratura de Chance + lesão de vísceras ocas = tríade clássica do trauma por cinto mal posicionado."},
+{q:"Critério de GLASGOW para IOT de sequência rápida no pré-hospitalar pediátrico:",options:["A. GCS ≤ 14","B. GCS ≤ 8 ou incapacidade de proteger VA","C. GCS ≤ 10 com taquicardia","D. GCS qualquer com agitação"],correct:1,explanation:"GCS ≤ 8 indica incapacidade de proteção de VA; IOT de sequência rápida está indicada."},
+{q:"Droga de escolha para IOT de sequência rápida em criança com trauma e estômago cheio:",options:["A. Midazolam + vecurônio","B. Cetamina 1-2 mg/kg + succinilcolina 1-2 mg/kg (ou rocurônio 1,2 mg/kg)","C. Propofol + atracúrio","D. Etomidato + pancurônio"],correct:1,explanation:"ISR: cetamina (hemodinâmica estável) + succinilcolina (bloqueio rápido/curto) ou rocurônio (se contraindicação)."},
+{q:"Succinilcolina está CONTRAINDICADA no trauma pediátrico quando há:",options:["A. Hipertensão intracraniana","B. Hipercalemia conhecida, lesão por esmagamento > 24h, grande queimado após 24h","C. Choque hemorrágico","D. Fratura de coluna"],correct:1,explanation:"Succinilcolina libera K+ intracelular; contraindicada em hipercalemia, crush > 24h, grandes queimados tardios."},
+{q:"Criança de 12 anos, queimadura em 35% de SCQ (2° grau profundo), pré-hospitalar. Fórmula de Parkland para ressuscitação em 24h:",options:["A. 2 mL × peso × % SCQ","B. 4 mL × peso (kg) × % SCQ (metade nas 1as 8h, metade nas 16h seguintes)","C. 20 mL/kg em bolus único","D. 1 mL × peso × % SCQ"],correct:1,explanation:"Parkland: 4 mL × kg × % SCQ em 24h; metade nas primeiras 8h (contar do momento da queimadura)."},
+{q:"Qual sinal sugere lesão de via aérea por inalação em criança queimada?",options:["A. Queimadura apenas em MMII","B. Queimadura facial, sobrancelhas chamuscadas, estridor, escarro carbonáceo, rouquidão","C. Queimadura de mão dominante","D. Febre > 38°C"],correct:1,explanation:"Lesão inalatória: queimadura facial + chamuscamento de pelos nasais + escarro carbonáceo + rouquidão + estridor."},
+{q:"No MCI pediátrico, criança que deambula espontaneamente ao comando deve ser:",options:["A. Classificada como VERMELHO","B. Direcionada à área VERDE e reavaliada","C. Liberada para casa imediatamente","D. Reclassificada como AMARELO automaticamente"],correct:1,explanation:"Deambula ao comando = VERDE no JumpSTART/START; deve ser direcionada à área de tratamento menor e reavaliada."},
+{q:"Intoxicação por organofosforado em criança (acidente agrícola no MCI): antídoto e dose?",options:["A. Naloxona 0,01 mg/kg","B. Atropina 0,05-0,1 mg/kg IV + pralidoxima 25-50 mg/kg IV","C. Flumazenil 0,01 mg/kg","D. N-acetilcisteína 150 mg/kg"],correct:1,explanation:"Organofosforado (síndrome colinérgica): atropina em doses repetidas + pralidoxima (reativa acetilcolinesterase)."},
+{q:"Criança de 9 anos, trauma torácico, MV abolido à esquerda, sem distensão jugular, hipotenso. Diagnóstico mais provável e conduta?",options:["A. Tamponamento — pericardiocentese","B. Hemotórax maciço — drenagem pleural + ressuscitação volêmica","C. Pneumotórax hipertensivo — punção de alívio","D. Contusão pulmonar — suporte de O2"],correct:1,explanation:"Hemotórax maciço: MV abolido + hipotensão SEM distensão jugular; drenagem pleural + reposição volêmica."},
+{q:"No transporte inter-hospitalar de criança crítica pós-trauma, o documento mínimo obrigatório segundo o CFM inclui:",options:["A. Apenas prescrição médica","B. Resumo clínico + exames + termos de consentimento + checklist de transporte","C. Apenas autorização da família","D. Relatório de enfermagem somente"],correct:1,explanation:"CFM: transporte crítico exige resumo clínico, exames, TCLE e checklist de equipamentos e drogas."}
+]}
+];
+
+// ═══ HARD STATION TOTAL Q ═══
+const HARD_STATION_IDX = 10;
+const hardQTotal = () => GAME_DATA[HARD_STATION_IDX] ? GAME_DATA[HARD_STATION_IDX].questions.length : 30;
+let S = {
+  currentStation:0, completedStations:[], totalScore:0,
+  lives:2, errors:0, questions:[], qIndex:0, stationScore:0,
+  timerInterval:null, timeLeft:50, answered:false, patientCase:""
+};
+
+// ═══ NAVIGATION ═══
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+
+function goToMap(){clearTimer();renderMap();showScreen('mapScreen');}
+
+function getNextStation(){for(let i=0;i<10;i++)if(!S.completedStations.includes(i))return i;return -1;}
+
+// ═══ NAVIGATION (11 stations) ═══
+function renderMap(){
+  const grid=document.getElementById('stationsGrid');
+  grid.innerHTML='';
+  GAME_DATA.forEach((s,i)=>{
+    const done=S.completedStations.includes(i);
+    const isHard=(i===HARD_STATION_IDX);
+    const locked=isHard?(S.completedStations.filter(x=>x<10).length<10&&!done):(i>0&&!S.completedStations.includes(i-1)&&!done);
+    const isNext=!done&&!locked&&(isHard?S.completedStations.filter(x=>x<10).length>=10:i===getNextStation());
+    const el=document.createElement('div');
+    let cls='station-node';
+    if(done) cls+=isHard?' hard-completed':' completed';
+    if(locked) cls+=' locked';
+    if(isNext) cls+=' active-station';
+    if(isHard&&!done) cls+=' hard';
+    if(isHard) el.style.cssText='grid-column:1/-1;width:calc(20% - 3px);margin:4px auto 0;';
+    el.className=cls;
+    el.innerHTML=`<div class="station-icon">${done?(isHard?'💀':'✅'):s.icon}</div><div class="station-num" style="${isHard?'color:#ff9800':''}">${i+1}</div><div class="station-label">${s.name}</div>${isHard?'<div class="hard-badge">HARD</div>':''}`;
+    if(!locked) el.onclick=()=>startStation(i);
+    grid.appendChild(el);
+  });
+}
+
+// ═══ START STATION ═══
+function startStation(idx){
+  const isHard=(idx===HARD_STATION_IDX);
+  S.currentStation=idx;S.lives=2;S.errors=0;S.qIndex=0;S.stationScore=0;S.answered=false;
+  const d=GAME_DATA[idx];
+  S.questions=d.questions;S.patientCase=d.patientCase;
+  document.getElementById('stationTag').textContent=isHard?'⚠️ ESTAÇÃO 11 — DESAFIO HARD':`ESTAÇÃO ${idx+1} / 10`;
+  document.getElementById('stationTitle').textContent=d.name;
+  document.getElementById('stationTag').style.color=isHard?'#ff9800':'';
+  updateLives();showScreen('gameScreen');renderQuestion();
+}
+
+// ═══ RENDER QUESTION ═══
+function renderQuestion(){
+  const q=S.questions[S.qIndex];
+  if(!q){endStation();return;}
+  const isHard=(S.currentStation===HARD_STATION_IDX);
+  const totalQ=S.questions.length;
+  S.answered=false;S.timeLeft=50;
+  const body=document.getElementById('gameBody');
+  const letters=['A','B','C','D'];
+  const cardBorder=isHard?'border-left-color:#ff9800':'';
+  const avatar=isHard?'🚑':'🧒';
+  const label=isHard?'CENÁRIO MCI — PALS + PHTLS':('PACIENTE — '+GAME_DATA[S.currentStation].name.toUpperCase());
+  body.innerHTML=`
+    <div class="patient-card" style="${cardBorder}">
+      <div class="patient-avatar">${avatar}</div>
+      <div class="patient-info">
+        <h3 style="${isHard?'color:#ff9800':''}">${label}</h3>
+        <p>${S.patientCase}</p>
+      </div>
+      <div class="timer-ring">
+        <svg class="timer-svg" width="48" height="48" viewBox="0 0 48 48">
+          <circle class="timer-track" cx="24" cy="24" r="20"/>
+          <circle class="timer-arc" id="timerArc" cx="24" cy="24" r="20" stroke-dasharray="${2*Math.PI*20}" stroke-dashoffset="0"/>
+        </svg>
+        <div class="timer-num" id="timerNum">50</div>
+      </div>
+    </div>
+    ${isHard?`<div style="background:rgba(255,152,0,.1);border:1px solid rgba(255,152,0,.3);border-radius:8px;padding:8px 12px;font-size:.78rem;color:#ffb74d">⚠️ MODO HARD · ${totalQ} perguntas · PALS + PHTLS + Triagem MCI + Concurso</div>`:''}
+    <div class="question-text">${q.q}</div>
+    <div class="options-grid" id="optionsGrid">
+      ${q.options.map((opt,i)=>`<button class="opt-btn" id="opt${i}" onclick="selectAnswer(${i})"><span class="opt-letter" style="${isHard?'color:#ff9800':''}">${letters[i]}</span><span>${opt.replace(/^[A-D]\.\s*/,'')}</span></button>`).join('')}
+    </div>
+    <div class="feedback-bar" id="feedbackBar"></div>
+    <button class="btn-next" id="btnNext" onclick="nextQuestion()" style="${isHard?'background:#ff9800':''}">PRÓXIMA →</button>`;
+  updateProgress();updateCounters();startTimer();
+}
+
+// ═══ TIMER ═══
+function startTimer(){
+  clearTimer();
+  const circ=2*Math.PI*20;
+  const totalQ=S.questions.length;
+  S.timerInterval=setInterval(()=>{
+    S.timeLeft--;
+    const arc=document.getElementById('timerArc');
+    const num=document.getElementById('timerNum');
+    if(!arc||!num){clearTimer();return;}
+    num.textContent=S.timeLeft;
+    arc.style.strokeDashoffset=circ*(1-S.timeLeft/50);
+    if(S.timeLeft<=10) arc.style.stroke='var(--red)';
+    else if(S.timeLeft<=20) arc.style.stroke='var(--yellow)';
+    if(S.timeLeft<=0){clearTimer();selectAnswer(-1);}
+  },1000);
+}
+function clearTimer(){if(S.timerInterval){clearInterval(S.timerInterval);S.timerInterval=null;}}
+
+// ═══ ANSWER ═══
+function selectAnswer(chosen){
+  if(S.answered)return;
+  S.answered=true;clearTimer();
+  const q=S.questions[S.qIndex];
+  const isRight=chosen===q.correct;
+  document.querySelectorAll('.opt-btn').forEach((b,i)=>{
+    b.disabled=true;
+    if(i===q.correct) b.classList.add('correct');
+    if(i===chosen&&!isRight&&chosen!==-1) b.classList.add('wrong');
+  });
+  const fb=document.getElementById('feedbackBar');
+  if(fb){
+    fb.classList.add('show');
+    if(isRight){fb.classList.add('ok');fb.innerHTML=`✅ <strong>Correto!</strong> ${q.explanation}`;S.stationScore++;S.totalScore++;}
+    else{fb.classList.add('bad');fb.innerHTML=`❌ <strong>${chosen===-1?'Tempo esgotado!':'Incorreto.'}</strong> ${q.explanation}`;S.errors++;updateLives();if(S.errors>=3){setTimeout(()=>showDeath(),900);return;}}
+  }
+  const btn=document.getElementById('btnNext');
+  if(btn) btn.classList.add('show');
+}
+
+function updateLives(){for(let i=0;i<2;i++){const el=document.getElementById(`life${i}`);if(el) el.classList.toggle('lost',i>=2-S.errors);}}
+function updateProgress(){
+  const bar=document.getElementById('progressBar');
+  const total=S.questions.length;
+  if(bar) bar.style.width=(S.qIndex/total*100)+'%';
+}
+function updateCounters(){
+  const total=S.questions.length;
+  const qc=document.getElementById('qCounter');
+  const sc=document.getElementById('scoreCounter');
+  if(qc) qc.textContent=`Pergunta ${S.qIndex+1} / ${total}`;
+  if(sc) sc.textContent=`✓ ${S.stationScore}`;
+}
+
+function nextQuestion(){S.qIndex++;if(S.qIndex>=S.questions.length){endStation();return;}renderQuestion();}
+
+function showDeath(){
+  const isHard=(S.currentStation===HARD_STATION_IDX);
+  clearTimer();
+  document.getElementById('deathMsg').textContent=isHard
+    ?`3 erros no Desafio HARD. Missão de triagem fracassou. Revise PALS, PHTLS e JumpSTART.`
+    :`3 erros na estação "${GAME_DATA[S.currentStation].name}". O paciente não resistiu.`;
+  showScreen('deathScreen');
+}
+function retryStation(){startStation(S.currentStation);}
+
+function endStation(){
+  clearTimer();
+  const isHard=(S.currentStation===HARD_STATION_IDX);
+  const total=S.questions.length;
+  const pct=Math.round(S.stationScore/total*100);
+  document.getElementById('swMsg').textContent=isHard
+    ?`Missão de triagem concluída! Você dominou o Desafio HARD PALS + PHTLS!`
+    :`Paciente "${GAME_DATA[S.currentStation].name}" estabilizado com sucesso!`;
+  document.getElementById('swScore').textContent=`${S.stationScore} / ${total} acertos (${pct}%)`;
+  const btn=document.querySelector('#stationWinScreen .btn-continue');
+  if(btn) btn.textContent=isHard?'VER PONTUAÇÃO FINAL 🏆':'PRÓXIMA ESTAÇÃO →';
+  showScreen('stationWinScreen');
+}
+
+function completeStation(){
+  if(!S.completedStations.includes(S.currentStation)) S.completedStations.push(S.currentStation);
+  const reg=S.completedStations.filter(x=>x<10).length;
+  const hardDone=S.completedStations.includes(HARD_STATION_IDX);
+  if(hardDone||(reg>=10&&S.currentStation<10&&!GAME_DATA[HARD_STATION_IDX])){
+    document.getElementById('finalScore').textContent=S.totalScore;
+    document.getElementById('winScreen').querySelector('div').textContent=
+      hardDone?'Você completou todas as 11 estações incluindo o Desafio HARD! 💀':'Você completou todas as 10 estações PALS!';
+    showScreen('winScreen');
+  } else {
+    goToMap();
+  }
+}
+
+function resetGame(){
+  S={currentStation:0,completedStations:[],totalScore:0,lives:2,errors:0,questions:[],qIndex:0,stationScore:0,timerInterval:null,timeLeft:50,answered:false,patientCase:""};
+  goToMap();
+}
+</script>
+</body>
+</html>
